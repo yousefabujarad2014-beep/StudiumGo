@@ -63,7 +63,7 @@ js/storage.js         voortgang per account, spaced repetition, streaks, prestat
 js/audio.js           geluiden via Web Audio
 js/app.js             sessies, flashcards, leerjaren/capita, accounts, zoeken, export
 manifest.webmanifest  PWA-manifest + shortcuts
-sw.js                 offline cache (studiumgo-v9)
+sw.js                 offline cache (studiumgo-v10)
 assets/icons/         SVG- en PNG-iconen
 server.js             statische server (poort 4175)
 start-studium.bat     Windows-startknop

@@ -27,6 +27,13 @@
 
   function say(msg) { if ($("live")) $("live").textContent = msg; }
 
+  // Alle tekst die in innerHTML terechtkomt, eerst onschadelijk maken.
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
   function toast(msg) {
     var t = $("toast");
     if (!t) return;
@@ -37,12 +44,58 @@
   }
 
   function show(name) {
+    var s = state.session;
+    if (state.screen === "session" && name !== "session" && s && !s.finished) suspendSession();
     state.screen = name;
     var screens = document.querySelectorAll(".screen");
     for (var i = 0; i < screens.length; i++) screens[i].classList.remove("active");
-    var s = $("screen-" + name);
-    if (s) s.classList.add("active");
+    var el = $("screen-" + name);
+    if (el) {
+      el.classList.add("active");
+      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+      if (el.focus) el.focus({ preventScroll: true });
+    }
     window.scrollTo && window.scrollTo(0, 0);
+    renderResumeBanner();
+  }
+
+  function suspendSession() {
+    clearInterval(state.timer);
+    if (state.session) state.session.suspended = true;
+  }
+
+  function resumeSession() {
+    var s = state.session;
+    if (!s || s.finished) return;
+    show("session");
+    s.suspended = false;
+    renderCard();
+    clearInterval(state.timer);
+    state.timer = setInterval(tick, 1000);
+  }
+
+  function ensureResumeBanner() {
+    if ($("session-resume")) return;
+    var home = $("screen-home");
+    var panel = home && home.querySelector(".panel");
+    if (!panel) return;
+    var box = document.createElement("div");
+    box.id = "session-resume";
+    box.className = "resume-banner hidden";
+    box.innerHTML = '<strong>Sessie loopt nog.</strong> <span>Je antwoorden zijn veilig bewaard.</span>' +
+      '<button class="btn primary" id="resume-session" type="button">Hervatten</button>';
+    panel.insertBefore(box, panel.firstChild);
+    box.querySelector("button").addEventListener("click", function () {
+      Audio.ensure(); Audio.play("click"); resumeSession();
+    });
+  }
+
+  function renderResumeBanner() {
+    ensureResumeBanner();
+    var box = $("session-resume");
+    if (!box) return;
+    var s = state.session;
+    box.classList.toggle("hidden", !(s && !s.finished && s.suspended && state.screen !== "session"));
   }
 
   /* ---------------------------------------------------------------- */
@@ -57,6 +110,7 @@
     if (btn) {
       btn.textContent = "👤";
       btn.title = account ? "Account: " + account.name : "Account maken of kiezen";
+      btn.setAttribute("aria-label", account ? "Account: " + account.name : "Account maken of kiezen");
     }
     return account;
   }
@@ -92,8 +146,8 @@
     var users = Accounts.list();
     $("account-existing").innerHTML = users.length
       ? '<p class="muted">Bestaande profielen op dit apparaat:</p>' + users.map(function (a) {
-          return '<button class="account-user" type="button" data-user="' + a.id + '">👤 ' + a.name +
-            '<small>' + new Date(a.created).toLocaleDateString("nl-NL") + '</small></button>';
+          return '<button class="account-user" type="button" data-user="' + esc(a.id) + '">👤 ' + esc(a.name) +
+            '<small>' + esc(new Date(a.created).toLocaleDateString("nl-NL")) + '</small></button>';
         }).join("")
       : "";
   }
@@ -109,6 +163,7 @@
 
   function afterLogin(account) {
     $("account-password").value = "";
+    accountReturnScreen = "";
     applyAccount();
     useAccount(account);
     renderSettings();
@@ -135,13 +190,37 @@
     }
   }
 
+  var accountReturnScreen = "";
+
+  function ensureAccountBack() {
+    if ($("account-back")) return;
+    var panel = $("screen-account") && $("screen-account").querySelector(".panel");
+    var submit = $("account-submit");
+    if (!panel || !submit) return;
+    var btn = document.createElement("button");
+    btn.id = "account-back";
+    btn.className = "btn ghost";
+    btn.type = "button";
+    btn.textContent = "← Terug";
+    btn.addEventListener("click", function () {
+      Audio.ensure(); Audio.play("click");
+      var target = accountReturnScreen && $(("screen-" + accountReturnScreen)) ? accountReturnScreen : "home";
+      accountReturnScreen = "";
+      show(target);
+    });
+    panel.insertBefore(btn, submit.parentNode || null);
+  }
+
   function gotoAccount() {
     var current = Accounts.current();
+    if (current && state.screen && state.screen !== "account") accountReturnScreen = state.screen;
+    if (!current) accountReturnScreen = "";
     if (current) state.accountYear = Number(current.year) || 1;
     $("account-name").value = "";
     $("account-password").value = "";
     renderAccountScreen();
     show("account");
+    if (current) ensureAccountBack();
   }
 
   function stripMarks(str) {
@@ -352,9 +431,12 @@
 
     state.session = {
       kind: kind,
+      opts: Object.assign({}, opts || state.setup),
       queue: cards,
       index: 0,
       total: cards.length,
+      barTotal: cards.length,
+      suspended: false,
       correct: 0,
       answered: 0,
       score: 0,
@@ -389,12 +471,13 @@
   function updateSessionBar() {
     var s = state.session;
     if (!s) return;
-    var done = Math.min(s.index, s.total);
-    var pct = s.total ? Math.round((done / s.total) * 100) : 0;
+    var barTotal = Math.max(s.barTotal || s.total, 1);
+    var done = Math.min(s.answered, barTotal);
+    var pct = Math.round((done / barTotal) * 100);
     var bar = $("sess-progress");
     if (bar) bar.style.width = pct + "%";
     var count = $("sess-count");
-    if (count) count.textContent = Math.min(s.index + 1, s.total) + " / " + s.total;
+    if (count) count.textContent = Math.min(s.index + 1, s.queue.length) + " / " + s.queue.length;
     var score = $("sess-score");
     if (score) score.textContent = s.score + " punten";
     var time = $("sess-time");
@@ -451,6 +534,7 @@
       s.correct += 1;
       var bonus = s.hinted ? 5 : 10;
       s.score += bonus;
+      Store.addPoints(bonus);
       fb.textContent = "✅ Goed! +" + bonus + " punten";
       fb.className = "feedback good";
       input.className = "good";
@@ -491,9 +575,11 @@
   function useHint() {
     var s = state.session;
     if (!s || s.pending) return;
-    var answer = s.current.answerText;
-    var first = answer.charAt(0);
-    $("sess-hint").textContent = "💡 Begint met “" + first + "” · " + normLatin(answer).length + " letters";
+    var answer = s.current.accepted[0] || s.current.answerText;
+    var first = String(answer).charAt(0);
+    var hint = "💡 Begint met “" + first + "” · " + Math.max(0, String(answer).length) + " tekens";
+    if (s.current.accepted.length > 1) hint += " · meerdere antwoorden mogelijk";
+    $("sess-hint").textContent = hint;
     s.hinted = true;
     Audio.play("flip");
   }
@@ -509,7 +595,23 @@
     if (!s || s.finished) return;
     clearInterval(state.timer);
     s.finished = true;
-    var accuracy = s.answered ? Math.round((s.correct / s.answered) * 100) : 0;
+
+    if (!s.answered) {
+      $("summary-title").textContent = "Geen antwoorden";
+      $("summary-sub").textContent = "Start een nieuwe sessie en beantwoord minstens één kaart.";
+      $("summary-score").textContent = "0";
+      $("summary-accuracy").textContent = "0%";
+      $("summary-words").textContent = "0";
+      $("summary-time").textContent = formatTime(s.seconds);
+      $("summary-streak").textContent = "";
+      $("summary-achievements").innerHTML = "";
+      show("summary");
+      updateHome();
+      say("Sessie zonder antwoorden is niet geteld.");
+      return;
+    }
+
+    var accuracy = Math.round((s.correct / s.answered) * 100);
     var streak = Store.finishSession(s.seconds, accuracy);
 
     var unlocked = [];
@@ -573,7 +675,8 @@
     var ids = allWords().map(function (w) { return w.id; });
     var mastered = Store.masteredCount(ids);
 
-    $("stat-streak").textContent = streak.count;
+    var streakNow = streak.lastDay < Store.dayNumber() - 1 ? 0 : streak.count;
+    $("stat-streak").textContent = streakNow;
     $("stat-mastered").textContent = mastered;
     $("stat-accuracy").textContent = (total ? Math.round((st.correct / total) * 100) : 0) + "%";
     $("stat-sessions").textContent = st.sessions;
@@ -648,12 +751,17 @@
   /* ---------------------------------------------------------------- */
 
   function renderDict() {
-    var q = normLatin($("dict-search").value).replace(/[^a-z]/g, "");
+    var raw = $("dict-search").value;
+    var qLatin = normLatin(raw);
+    var qDutch = normDutch(raw);
     var words = allWords().filter(function (w) {
-      if (!q) return true;
-      return normLatin(w.latin).indexOf(q) >= 0 || normDutch(w.dutch).indexOf(normDutch(q)) >= 0;
+      if (!qLatin && !qDutch) return true;
+      return (qLatin && normLatin(w.latin).indexOf(qLatin) >= 0) ||
+        (qDutch && normDutch(w.dutch).indexOf(qDutch) >= 0);
     });
-    $("dict-count").textContent = words.length + " woorden gevonden";
+    var shown = Math.min(300, words.length);
+    $("dict-count").textContent = words.length + " woorden gevonden" +
+      (shown < words.length ? " · eerste " + shown + " getoond" : "");
     var reviews = Store.getReviews();
     $("dict-list").innerHTML = words.slice(0, 300).map(function (w) {
       var r = reviews[w.id];
@@ -661,19 +769,21 @@
       var key = normLatin(w.latin);
       var label = (w.corrected ? "aangepast · " : "") +
         (w.caput === 99 ? "eigen" : "caput " + Data.findBook(state.setup.book).assign(w));
-      return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '"><span class="lat">' + displayLatin(w.latin) + '</span>' +
-        '<span class="nl">' + w.dutch + '</span>' + badge +
-        '<span class="tag">' + label + '</span>' +
-        '<button class="fix-btn" type="button" data-fix="' + key + '" title="Vertaling corrigeren" aria-label="Vertaling van ' + displayLatin(w.latin) + ' corrigeren">✎</button></div>';
+      return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '"><span class="lat">' + esc(displayLatin(w.latin)) + '</span>' +
+        '<span class="nl">' + esc(w.dutch) + '</span>' + badge +
+        '<span class="tag">' + esc(label) + '</span>' +
+        '<button class="fix-btn" type="button" data-fix="' + esc(key) + '" title="Vertaling corrigeren" aria-label="Vertaling van ' + esc(displayLatin(w.latin)) + ' corrigeren">✎</button></div>';
     }).join("") || '<p class="muted">Geen woorden gevonden.</p>';
   }
 
   var activeCorrection = "";
+  var lastFixButton = null;
 
-  function openCorrection(key) {
+  function openCorrection(key, button) {
     var found = allWords().filter(function (w) { return normLatin(w.latin) === key; })[0];
     if (!found) return;
     activeCorrection = key;
+    lastFixButton = button || document.activeElement;
     $("correction-latin").value = displayLatin(found.latin);
     $("correction-dutch").value = found.dutch;
     $("dict-correction").classList.remove("hidden");
@@ -685,12 +795,22 @@
   function closeCorrection() {
     activeCorrection = "";
     $("dict-correction").classList.add("hidden");
+    if (lastFixButton && lastFixButton.focus && document.contains(lastFixButton)) lastFixButton.focus();
+    lastFixButton = null;
   }
 
   function saveCorrection() {
     if (!activeCorrection) return;
     var value = $("correction-dutch").value.trim();
-    if (!value) { toast("Vul een betekenis in. Met een leeg veld herstel je de standaard."); return; }
+    if (!value) {
+      var had = !!Store.getCorrection(activeCorrection);
+      Store.setCorrection(activeCorrection, "");
+      closeCorrection();
+      renderDict();
+      renderSettings();
+      toast(had ? "Standaardvertaling hersteld." : "Vul een betekenis in.");
+      return;
+    }
     Store.setCorrection(activeCorrection, value);
     closeCorrection();
     renderDict();
@@ -807,11 +927,13 @@
       var now = Date.now();
       var due = ids.filter(function (id) {
         var r = reviews[id];
-        return !r || r.due <= now;
+        return r && r.reps > 0 && r.due <= now;
       }).length;
+      var fresh = ids.filter(function (id) { return !reviews[id] || !reviews[id].reps; }).length;
       var pct = list.length ? Math.round((done / list.length) * 100) : 0;
       return '<div class="analysis-row"><div class="analysis-top"><strong>Caput ' + c.n + ' · ' + c.title +
-        '</strong><span>' + done + '/' + list.length + ' beheerst' + (due ? ' · ' + due + ' te herhalen' : '') +
+        '</strong><span>' + done + '/' + list.length + ' beheerst' +
+        (due ? ' · ' + due + ' te herhalen' : '') + (fresh ? ' · ' + fresh + ' nog niet geoefend' : '') +
         '</span></div><div class="mini-bar wide-bar"><i style="width:' + pct + '%"></i></div></div>';
     }).join("");
 
@@ -824,8 +946,8 @@
     html += '<h3>Lastige woorden</h3>';
     html += weak.slice(0, 8).map(function (item) {
       var w = findById(item.id);
-      return '<div class="dict-row"><span class="lat">' + displayLatin(w ? w.latin : item.id) + '</span>' +
-        '<span class="nl">' + (w ? w.dutch : "") + '</span><span class="badge">' + item.lapses + '× fout</span></div>';
+      return '<div class="dict-row"><span class="lat">' + esc(displayLatin(w ? w.latin : item.id)) + '</span>' +
+        '<span class="nl">' + esc(w ? w.dutch : "") + '</span><span class="badge">' + item.lapses + '× fout</span></div>';
     }).join("") || '<p class="muted">Nog geen lastige woorden. Mooi!</p>';
 
     $("analysis-content").innerHTML = html;
@@ -839,9 +961,9 @@
       var data = Store.read();
       return {
         name: a.name,
-        score: data.stats.correct * 10,
+        score: Number(data.stats.points) || (data.stats.correct * 10),
         streak: data.streak.best || data.streak.count || 0,
-        mastered: Store.masteredCount(Data.WORDS.map(function (w) { return w.id; })),
+        mastered: Store.masteredCount(allWords().map(function (w) { return w.id; })),
         current: !!current && current.id === a.id
       };
     });
@@ -852,7 +974,7 @@
       ? rows.map(function (r, i) {
           return '<div class="ach-item' + (r.current ? ' lead-current' : '') + '">' +
             '<span class="ico">' + (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "👤") + '</span>' +
-            '<span><strong>' + (i + 1) + '. ' + r.name + (r.current ? " (jij)" : "") + '</strong>' +
+            '<span><strong>' + (i + 1) + '. ' + esc(r.name) + (r.current ? " (jij)" : "") + '</strong>' +
             '<small>' + r.score + ' punten · ' + r.mastered + ' woorden beheerst · beste streak ' + r.streak + '</small></span></div>';
         }).join("")
       : '<p class="muted">Nog geen profielen. Maak een account om mee te doen.</p>';
@@ -918,8 +1040,8 @@
       ? "Deze " + rows.length + " woorden wil je nog even extra oefenen."
       : "Nog geen fouten — mooi zo!";
     $("errors-list").innerHTML = rows.map(function (r) {
-      return '<div class="dict-row"><span class="lat">' + displayLatin(r.latin) + '</span><span class="nl">' + r.dutch +
-        '</span><span class="badge">' + r.count + '× fout</span></div>';
+      return '<div class="dict-row"><span class="lat">' + esc(displayLatin(r.latin)) + '</span><span class="nl">' + esc(r.dutch) +
+        '</span><span class="badge">' + Number(r.count) + '× fout</span></div>';
     }).join("");
   }
 
@@ -929,7 +1051,7 @@
     sheet.innerHTML = '<h1>StudiumGo — mijn fouten</h1><p>' + new Date().toLocaleDateString("nl-NL") +
       ' · ' + rows.length + ' woorden</p><table><thead><tr><th>Latijn</th><th>Nederlands</th><th>Fout</th></tr></thead><tbody>' +
       rows.map(function (r) {
-        return '<tr><td>' + displayLatin(r.latin) + '</td><td>' + r.dutch + '</td><td>' + r.count + '</td></tr>';
+        return '<tr><td>' + esc(displayLatin(r.latin)) + '</td><td>' + esc(r.dutch) + '</td><td>' + Number(r.count) + '</td></tr>';
       }).join("") + '</tbody></table>';
     window.print();
   }
@@ -978,12 +1100,16 @@
     $("set-sound").checked = !!s.sound;
     Audio.setMuted(!s.sound);
     $("btn-mute").textContent = s.sound ? "🔊" : "🔇";
-    document.body.setAttribute("data-theme", s.theme || "dark");
+    var theme = s.theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", theme);
+    document.body.setAttribute("data-theme", theme);
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute("content", theme === "light" ? "#f3efe4" : "#1a1630");
     $("btn-theme").textContent = s.theme === "light" ? "☀️" : "🌙";
 
     $("custom-list").innerHTML = Store.getCustom().map(function (c) {
-      return '<div class="custom-row"><span class="lat">' + displayLatin(c.latin) + '</span><span>' + c.dutch +
-        '</span><button type="button" data-remove="' + c.id + '" title="Verwijderen">✕</button></div>';
+      return '<div class="custom-row"><span class="lat">' + esc(displayLatin(c.latin)) + '</span><span>' + esc(c.dutch) +
+        '</span><button type="button" data-remove="' + esc(c.id) + '" title="Verwijderen">✕</button></div>';
     }).join("") || '<p class="muted">Nog geen eigen woorden.</p>';
   }
 
@@ -992,7 +1118,7 @@
     var dutch = $("custom-dutch").value.trim();
     if (!latin || !dutch) { toast("Vul beide velden in."); return; }
     var key = normLatin(latin);
-    if (allWords().some(function (w) { return w.key === key; })) { toast("Dit woord staat al in het woordenboek."); return; }
+    if (allWords().some(function (w) { return normLatin(w.latin) === key; })) { toast("Dit woord staat al in het woordenboek."); return; }
     Store.addCustom(latin, dutch, 99);
     $("custom-latin").value = "";
     $("custom-dutch").value = "";
@@ -1023,6 +1149,8 @@
           e.preventDefault(); Audio.ensure(); Audio.play("click");
           var raw = btn.getAttribute("data-" + attr);
           state.setup[key] = numeric ? Number(raw) : raw;
+          var setting = key === "size" ? "pageSize" : key;
+          Store.setSetting(setting, state.setup[key]);
           renderSetup();
         });
       })(btns[i]);
@@ -1121,7 +1249,10 @@
     bind("sess-hint-btn", useHint);
     bind("sess-stop", stopSession);
     bind("summary-home", function () { show("home"); });
-    bind("summary-again", function () { startSession(state.session ? state.session.kind : "vocab", state.setup); });
+    bind("summary-again", function () {
+      var s = state.session;
+      startSession(s ? s.kind : "vocab", s && s.opts ? s.opts : state.setup);
+    });
     bind("summary-errors", function () { renderErrors(); show("errors"); });
 
     bind("errors-print", printErrors);
@@ -1133,10 +1264,12 @@
     bind("custom-add", addCustom);
     bind("data-export", function () {
       download("studium-gegevens.json", Store.exportData(), "application/json");
-      toast("Gegevens gedownload.");
+      toast("Backup gedownload — inclusief alle profielen.");
     });
     bind("data-reset", function () {
-      if (window.confirm("Alles wissen? Je voortgang kan niet terugkomen.")) { Store.reset(); location.reload(); }
+      var account = Accounts.current();
+      var label = account ? "Voortgang van " + account.name + " wissen?" : "Voortgang wissen?";
+      if (window.confirm(label + " Dit kan niet terug.")) { Store.reset(); location.reload(); }
     });
 
     bind("btn-theme", function () {
@@ -1182,7 +1315,7 @@
       var btn = e.target && e.target.closest ? e.target.closest("[data-fix]") : null;
       if (!btn) return;
       Audio.ensure(); Audio.play("click");
-      openCorrection(btn.getAttribute("data-fix"));
+      openCorrection(btn.getAttribute("data-fix"), btn);
     });
 
     bind("correction-save", saveCorrection);
@@ -1204,13 +1337,22 @@
     }
 
     $("data-import").addEventListener("change", function (e) {
-      var file = e.target.files && e.target.files[0];
+      var input = e.target;
+      var file = input.files && input.files[0];
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function () {
-        try { Store.importData(String(reader.result)); location.reload(); }
-        catch (err) { toast("Kon dit bestand niet lezen."); }
+        try {
+          var result = Store.importData(String(reader.result));
+          input.value = "";
+          toast("Backup ingelezen" + (result && result.profiles ? " · " + result.profiles + " profiel" + (result.profiles === 1 ? "" : "en") : "") + ".");
+          setTimeout(function () { location.reload(); }, 700);
+        } catch (err) {
+          input.value = "";
+          toast(err && err.message ? err.message : "Kon dit bestand niet lezen.");
+        }
       };
+      reader.onerror = function () { input.value = ""; toast("Kon dit bestand niet lezen."); };
       reader.readAsText(file);
     });
 
@@ -1219,7 +1361,10 @@
     });
 
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && state.screen === "session") stopSession();
+      if (e.key !== "Escape") return;
+      var box = $("dict-correction");
+      if (box && !box.classList.contains("hidden")) { closeCorrection(); return; }
+      if (state.screen === "session") stopSession();
     });
 
     document.addEventListener("visibilitychange", function () {
@@ -1261,6 +1406,7 @@
     ["range-from", "range-to"].forEach(function (id) {
       $(id).addEventListener("change", function (e) {
         state.setup[id === "range-from" ? "from" : "to"] = Number(e.target.value);
+        Store.setSetting(id === "range-from" ? "from" : "to", state.setup[id === "range-from" ? "from" : "to"]);
       });
     });
     bind("btn-range", function () {
@@ -1271,6 +1417,7 @@
       state.setup.caput = a + "-" + b;
       Store.setSetting("from", a);
       Store.setSetting("to", b);
+      Store.setSetting("caput", state.setup.caput);
       renderSetup();
       toast("Caput " + a + " t/m " + b + " geselecteerd.");
     });
@@ -1278,6 +1425,7 @@
     ["word-from", "word-to"].forEach(function (id) {
       $(id).addEventListener("change", function (e) {
         state.setup[id === "word-from" ? "wordFrom" : "wordTo"] = Math.max(0, Number(e.target.value) || 0);
+        Store.setSetting(id === "word-from" ? "wordFrom" : "wordTo", state.setup[id === "word-from" ? "wordFrom" : "wordTo"]);
       });
     });
     bind("btn-words", function () {
@@ -1285,6 +1433,8 @@
       var b = Math.max(0, Number($("word-to").value) || 0);
       state.setup.wordFrom = a;
       state.setup.wordTo = b && b >= a ? b : 0;
+      Store.setSetting("wordFrom", state.setup.wordFrom);
+      Store.setSetting("wordTo", state.setup.wordTo);
       $("word-from").value = a > 1 ? a : "";
       $("word-to").value = state.setup.wordTo || "";
       toast(state.setup.wordTo
@@ -1304,6 +1454,7 @@
       if (!btn) return;
       Audio.ensure(); Audio.play("click");
       state.setup.caput = btn.getAttribute("data-caput");
+      Store.setSetting("caput", state.setup.caput);
       renderSetup();
     });
 
@@ -1331,8 +1482,11 @@
     state.setup.year = Number(settings.year) || 1;
     state.setup.book = "pegasus-" + state.setup.year;
     state.accountYear = account && account.year ? Number(account.year) : state.setup.year;
+    state.setup.caput = settings.caput || "all";
     state.setup.from = settings.from || 1;
     state.setup.to = settings.to || 12;
+    state.setup.wordFrom = Number(settings.wordFrom) || 1;
+    state.setup.wordTo = Number(settings.wordTo) || 0;
     useAccount(account);
 
     bindAll();
@@ -1345,6 +1499,7 @@
     if (btn) {
       btn.textContent = "👤";
       btn.title = account ? "Account: " + account.name : "Account maken of kiezen";
+      btn.setAttribute("aria-label", account ? "Account: " + account.name : "Account maken of kiezen");
     }
 
     if (account) {

@@ -14,14 +14,35 @@
   <meta property="og:title" content="StudiumGo — Latijn leren, elke dag een beetje" />
   <meta property="og:description" content="Gratis, offline Latijnse woordjes-app met flashcards, slimme herhaling, stamtijden en grammatica tot en met 6de middelbaar." />
   <meta property="og:url" content="https://yousefabujarad2014-beep.github.io/StudiumGo/" />
-  <meta property="og:image" content="https://yousefabujarad2014-beep.github.io/StudiumGo/assets/icons/icon-512.png" />
+  <meta property="og:image" content="https://yousefabujarad2014-beep.github.io/StudiumGo/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="StudiumGo — gratis en offline Latijn leren met flashcards" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="StudiumGo — Latijn leren, elke dag een beetje" />
   <meta name="twitter:description" content="Gratis, offline Latijnse woordjes-app met flashcards, slimme herhaling, stamtijden en grammatica tot en met 6de middelbaar." />
-  <meta name="twitter:image" content="https://yousefabujarad2014-beep.github.io/StudiumGo/assets/icons/icon-512.png" />
+  <meta name="twitter:image" content="https://yousefabujarad2014-beep.github.io/StudiumGo/assets/og-image.png" />
   <meta name="theme-color" content="#1a1630" />
   <meta name="color-scheme" content="dark light" />
+  <script>
+    /* Thema meteen zetten, nog vóór de eerste render: geen flits tussen donker en licht. */
+    (function () {
+      try {
+        var active = localStorage.getItem("studium.active.v1");
+        var raw = localStorage.getItem(active ? "studium.user." + active : "studium.v1");
+        var data = raw ? JSON.parse(raw) : null;
+        var theme = data && data.settings && data.settings.theme === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+        document.addEventListener("DOMContentLoaded", function () {
+          document.body.setAttribute("data-theme", theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", theme === "light" ? "#f3efe4" : "#1a1630");
+        });
+      } catch (e) {}
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="assets/icons/studium.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
@@ -43,6 +64,9 @@
     "inLanguage": "nl",
     "image": "https://yousefabujarad2014-beep.github.io/StudiumGo/assets/icons/icon-512.png",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+    "softwareVersion": "2.0",
+    "dateModified": "2026-12-01",
+    "screenshot": "https://yousefabujarad2014-beep.github.io/StudiumGo/assets/og-image.png",
     "featureList": "736 Latijnse woorden, 12 capita, twee oefenrichtingen, slimme herhaling, foutenoverzicht, voortgangsanalyse, stamtijden, grammatica, woordenboek en offline PWA"
   }
   </script>
@@ -65,6 +89,11 @@
 
     <!-- ==================== ACCOUNT ==================== -->
     <section class="screen" id="screen-account">
+      <div class="seo-intro">
+        <p class="hero-kicker">GRATIS · OFFLINE · NEDERLANDS</p>
+        <h1>Latijn leren met StudiumGo</h1>
+        <p>Gratis Latijnse woordjes oefenen voor het 1e tot 6de middelbaar. 736 woorden uit Pegasus Novus, flashcards in twee richtingen, slimme herhaling, stamtijden, grammatica, een woordenboek en voortgang per caput. Werkt offline op telefoon en laptop.</p>
+      </div>
       <div class="panel wide account-card">
         <h2>StudiumGo-account</h2>
         <p class="muted">Een account is verplicht. Je voortgang wordt op dit apparaat bewaard — maak een profiel aan of log in.</p>
@@ -73,8 +102,8 @@
           <button type="button" data-account-tab="register">Account maken</button>
         </div>
         <div id="account-year-wrap" class="hidden">
-          <label class="field-label" for="account-year">In welk leerjaar zit je?</label>
-          <div class="segment" id="account-year">
+          <p class="field-label" id="account-year-label">In welk leerjaar zit je?</p>
+          <div class="segment" id="account-year" role="group" aria-labelledby="account-year-label">
             <button type="button" data-year="1">1e middelbaar</button>
             <button type="button" data-year="2">2de middelbaar</button>
             <button type="button" data-year="3">3de middelbaar</button>
@@ -101,7 +130,7 @@
     <section class="screen" id="screen-home">
       <div class="hero">
         <p class="hero-kicker">DAILY DOSE OF LATIN</p>
-        <h1>Disce cotidie.</h1>
+        <h2 class="hero-title">Latijn leren, elke dag een beetje</h2>
         <p class="hero-sub">Leer elke dag een beetje Latijn. Kort, slim en helemaal gratis.</p>
         <button class="btn primary big" id="btn-go-setup" type="button">▶ Start een sessie</button>
       </div>
@@ -210,7 +239,7 @@
           <span id="sess-count">1 / 15</span>
           <span id="sess-score">0 punten</span>
           <span id="sess-time">5:00</span>
-          <button class="mini-btn" id="sess-stop" type="button" title="Stoppen">⏹</button>
+          <button class="mini-btn" id="sess-stop" type="button" title="Stoppen" aria-label="Sessie stoppen">⏹</button>
         </div>
       </div>
 
@@ -220,7 +249,7 @@
         <div class="card-meta" id="sess-meta"></div>
         <div class="card-input-wrap">
           <input id="sess-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Typ je antwoord…" aria-label="Je antwoord" />
-          <button class="mini-btn" id="sess-hint-btn" type="button" title="Hint">💡</button>
+          <button class="mini-btn" id="sess-hint-btn" type="button" title="Hint" aria-label="Hint tonen">💡</button>
         </div>
         <p class="hint-line" id="sess-hint"></p>
         <p class="feedback" id="sess-feedback" aria-live="polite"></p>
@@ -364,8 +393,8 @@
 
         <h3>Account</h3>
         <p class="muted" id="account-info">Account op dit apparaat.</p>
-        <label class="field-label">Leerjaar wijzigen</label>
-        <div class="segment" id="settings-years"></div>
+        <p class="field-label" id="settings-years-label">Leerjaar wijzigen</p>
+        <div class="segment" id="settings-years" role="group" aria-labelledby="settings-years-label"></div>
         <div class="data-actions">
           <button class="btn" id="btn-switch-account" type="button">🔄 Account wisselen</button>
           <button class="btn ghost danger" id="btn-delete-account" type="button">🗑️ Account verwijderen</button>
@@ -400,7 +429,8 @@
       </div>
     </section>
 
-    <footer class="foot">StudiumGo · <em>Disce cotidie.</em> · gratis & offline</footer>
+    <footer class="foot">StudiumGo · <em>Disce cotidie.</em> · gratis &amp; offline<br />
+      Latijnse woordjes leren voor 1e–6de middelbaar · Pegasus Novus · 736 woorden</footer>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -415,7 +445,18 @@
   <script>
     if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("sw.js").catch(function () {});
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+          reg.update().catch(function () {});
+          if (reg.waiting) reg.waiting.postMessage({ type: "skip-waiting" });
+        }).catch(function (err) {
+          if (window.console && console.warn) console.warn("Service worker niet geregistreerd:", err);
+        });
+        var reloading = false;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (reloading) return;
+          reloading = true;
+          location.reload();
+        });
       });
     }
   </script>

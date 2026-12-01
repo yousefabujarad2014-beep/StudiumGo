@@ -3,6 +3,8 @@
   "use strict";
 
   var KEY = "studium.v1";
+  var ACCOUNTS_KEY = "studium.accounts.v1";
+  var ACTIVE_KEY = "studium.active.v1";
   var DAY = 86400000;
   var activeId = null;
 
@@ -11,11 +13,38 @@
   function setActive(id) { activeId = id || null; }
   function getActive() { return activeId; }
 
+  function accountList() {
+    try {
+      var raw = localStorage.getItem(ACCOUNTS_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+
+  function writeAccountList(list) {
+    try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function activeAccount() {
+    var id = null;
+    try { id = localStorage.getItem(ACTIVE_KEY); } catch (e) {}
+    var list = accountList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function setActiveAccountId(id) {
+    try {
+      if (id) localStorage.setItem(ACTIVE_KEY, id);
+      else localStorage.removeItem(ACTIVE_KEY);
+    } catch (e) {}
+  }
+
   function defaults() {
     return {
-      version: 1,
+      version: 2,
       reviews: {},
-      stats: { studied: 0, correct: 0, wrong: 0, sessions: 0, minutes: 0, bestAccuracy: 0 },
+      stats: { studied: 0, correct: 0, wrong: 0, sessions: 0, minutes: 0, bestAccuracy: 0, points: 0 },
       streak: { count: 0, best: 0, lastDay: 0, totalDays: 0 },
       achievements: {},
       errors: [],
@@ -31,31 +60,49 @@
         weakOnly: false,
         year: 1,
         book: "pegasus-1",
+        caput: "all",
         from: 1,
-        to: 12
+        to: 12,
+        wordFrom: 1,
+        wordTo: 0
       }
     };
   }
 
-  function read() {
+  function isObject(value) { return !!value && typeof value === "object" && !Array.isArray(value); }
+
+  // Zelfde normalisatie als in de app: streepjes en macrons weg, alleen letters.
+  function normLatin(value) {
+    return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  }
+
+  function normalize(input) {
     var base = defaults();
-    var raw = null;
-    try { raw = localStorage.getItem(storageKey()); } catch (e) { return base; }
-    if (!raw) return base;
-    try {
-      var data = JSON.parse(raw);
-      if (data && typeof data === "object") {
-        if (data.reviews && typeof data.reviews === "object") base.reviews = data.reviews;
-        if (data.stats) Object.assign(base.stats, data.stats);
-        if (data.streak) Object.assign(base.streak, data.streak);
-        if (data.achievements && typeof data.achievements === "object") base.achievements = data.achievements;
-        if (Array.isArray(data.errors)) base.errors = data.errors.slice(-200);
-        if (Array.isArray(data.custom)) base.custom = data.custom;
-        if (data.corrections && typeof data.corrections === "object") base.corrections = data.corrections;
-        if (data.settings) Object.assign(base.settings, data.settings);
-      }
-    } catch (e) { /* corrupt: begin opnieuw */ }
+    if (!isObject(input)) return base;
+    if (isObject(input.reviews)) base.reviews = input.reviews;
+    if (isObject(input.stats)) Object.assign(base.stats, input.stats);
+    if (isObject(input.streak)) Object.assign(base.streak, input.streak);
+    if (isObject(input.achievements)) base.achievements = input.achievements;
+    if (Array.isArray(input.errors)) base.errors = input.errors.slice(-200);
+    if (Array.isArray(input.custom)) base.custom = input.custom;
+    if (isObject(input.corrections)) base.corrections = input.corrections;
+    if (isObject(input.settings)) Object.assign(base.settings, input.settings);
+    // Oude bestanden zonder punten: schat uit correcte antwoorden.
+    if (typeof base.stats.points !== "number") base.stats.points = base.stats.correct * 10;
     return base;
+  }
+
+  function isValidProfile(data) {
+    return isObject(data) &&
+      (isObject(data.reviews) || isObject(data.stats) || isObject(data.settings) ||
+        Array.isArray(data.custom) || Array.isArray(data.errors) || isObject(data.corrections));
+  }
+
+  function read() {
+    var raw = null;
+    try { raw = localStorage.getItem(storageKey()); } catch (e) { return defaults(); }
+    if (!raw) return defaults();
+    try { return normalize(JSON.parse(raw)); } catch (e) { return defaults(); }
   }
 
   function write(data) {
@@ -78,6 +125,13 @@
   }
 
   function getStats() { return read().stats; }
+
+  function addPoints(points) {
+    var data = read();
+    data.stats.points = (Number(data.stats.points) || 0) + Math.max(0, Number(points) || 0);
+    write(data);
+    return data.stats.points;
+  }
 
   function getReview(id) {
     var r = read().reviews[id];
@@ -182,8 +236,11 @@
 
   function removeCustom(id) {
     var data = read();
+    var removed = data.custom.filter(function (c) { return c.id === id; });
     data.custom = data.custom.filter(function (c) { return c.id !== id; });
     delete data.reviews[id];
+    removed.forEach(function (c) { delete data.corrections[normLatin(c.latin)]; });
+    data.errors = data.errors.filter(function (e) { return e.id !== id; });
     write(data);
   }
 
@@ -234,12 +291,89 @@
     return null;
   }
 
-  function exportData() { return JSON.stringify(read(), null, 2); }
+  function accountCopy(a) {
+    if (!a) return null;
+    return {
+      id: String(a.id || ""), name: String(a.name || ""), year: Number(a.year) || 1,
+      salt: a.salt || "", hash: a.hash || "", created: Number(a.created) || Date.now()
+    };
+  }
+
+  function exportData() {
+    var current = normalize(read());
+    var account = accountCopy(activeAccount());
+    var profiles = [];
+    try {
+      profiles = accountList().map(function (a) {
+        var raw = localStorage.getItem("studium.user." + a.id);
+        var data = raw ? normalize(JSON.parse(raw)) : defaults();
+        return { account: accountCopy(a), data: data };
+      });
+    } catch (e) { profiles = []; }
+    if (!profiles.length && account) profiles = [{ account: account, data: current }];
+    return JSON.stringify({
+      app: "StudiumGo",
+      schema: 2,
+      exportedAt: new Date().toISOString(),
+      account: account,
+      data: current,
+      profiles: profiles
+    }, null, 2);
+  }
 
   function importData(json) {
-    var data = JSON.parse(json);
-    if (!data || typeof data !== "object") throw new Error("Ongeldig bestand");
-    write(data);
+    var input;
+    try { input = JSON.parse(json); }
+    catch (e) { throw new Error("Dit is geen geldig JSON-bestand."); }
+    if (!isObject(input)) throw new Error("Geen geldig StudiumGo-backupbestand.");
+
+    // Nieuwe backups bevatten alle profielen en accountgegevens.
+    if (input.app === "StudiumGo" && Number(input.schema) >= 2) {
+      var incoming = Array.isArray(input.profiles) ? input.profiles : [];
+      var valid = incoming.filter(function (p) {
+        return isObject(p) && isObject(p.account) && p.account.id && isValidProfile(p.data);
+      });
+      if (!valid.length && isValidProfile(input.data)) {
+        valid = [{ account: input.account || { id: getActive() || "import", name: "Geïmporteerd", year: 1 }, data: input.data }];
+      }
+      if (!valid.length) throw new Error("Geen geldig StudiumGo-backupbestand.");
+
+      var existing = accountList();
+      valid.forEach(function (p) {
+        var a = accountCopy(p.account);
+        if (!a.id) return;
+        var found = null;
+        for (var i = 0; i < existing.length; i++) if (String(existing[i].id) === a.id) { found = existing[i]; break; }
+        if (found) found.year = a.year;
+        else existing.push(a);
+        try { localStorage.setItem("studium.user." + a.id, JSON.stringify(normalize(p.data))); } catch (e) {}
+      });
+      writeAccountList(existing);
+
+      var target = accountCopy(input.account);
+      if (!target || !target.id) target = accountCopy(valid[0].account);
+      if (target && target.id) {
+        setActiveAccountId(target.id);
+        setActive(target.id);
+      }
+      return { profiles: valid.length, name: target ? target.name : "" };
+    }
+
+    // Oude backups: alleen de huidige voortgang, met accountjaar meenemen.
+    if (isValidProfile(input)) {
+      write(normalize(input));
+      var account = activeAccount();
+      var year = Number(input.settings && input.settings.year) || 0;
+      if (account && year >= 1 && year <= 6) {
+        var all = accountList();
+        for (var j = 0; j < all.length; j++) {
+          if (all[j].id === account.id) { all[j].year = year; break; }
+        }
+        writeAccountList(all);
+      }
+      return { profiles: 1, name: account ? account.name : "" };
+    }
+    throw new Error("Geen geldig StudiumGo-backupbestand.");
   }
 
   function reset() {
@@ -258,6 +392,7 @@
     getSettings: getSettings,
     setSetting: setSetting,
     getStats: getStats,
+    addPoints: addPoints,
     getReview: getReview,
     getReviews: getReviews,
     review: review,
