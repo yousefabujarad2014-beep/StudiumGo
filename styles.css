@@ -94,6 +94,7 @@ body {
 .hero-kicker { margin: 0 0 4px; font-size: .66rem; letter-spacing: .24em; font-weight: 800; color: var(--gold); }
 .hero h1, .hero .hero-title { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; font-weight: 700; font-style: italic; line-height: 1.15; }
 .hero-sub { margin: 6px 0 14px; color: var(--muted); font-size: .9rem; }
+.hero-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
 /* Zichtbare Nederlandse intro voor bezoekers en zoekmachines. */
 .seo-intro {

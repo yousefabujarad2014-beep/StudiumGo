@@ -215,6 +215,7 @@
     var current = Accounts.current();
     if (current && state.screen && state.screen !== "account") accountReturnScreen = state.screen;
     if (!current) accountReturnScreen = "";
+    if (!current && !Accounts.list().length) state.accountMode = "register";
     if (current) state.accountYear = Number(current.year) || 1;
     $("account-name").value = "";
     $("account-password").value = "";
@@ -746,6 +747,11 @@
     show("setup");
   }
 
+  function quickStart(caput) {
+    if (caput) state.setup.caput = String(caput);
+    startSession("vocab", state.setup);
+  }
+
   /* ---------------------------------------------------------------- */
   /* Woordenboek                                                      */
   /* ---------------------------------------------------------------- */
@@ -1213,7 +1219,8 @@
       toast("Account verwijderd.");
     });
 
-    bind("btn-go-setup", function () { openSetup(); });
+    bind("btn-go-setup", function () { quickStart(); });
+    bind("btn-open-setup", function () { openSetup(); });
     bind("setup-back", function () { show("home"); });
     bind("btn-start", function () { startSession("vocab", state.setup); });
     bind("btn-quick-stems", function () { startSession("stems", { size: 10, minutes: 0 }); });
@@ -1447,7 +1454,7 @@
       var btn = e.target && e.target.closest ? e.target.closest("[data-caput]") : null;
       if (!btn) return;
       Audio.ensure(); Audio.play("click");
-      openSetup(btn.getAttribute("data-caput"));
+      quickStart(btn.getAttribute("data-caput"));
     });
     $("setup-capits").addEventListener("click", function (e) {
       var btn = e.target && e.target.closest ? e.target.closest("[data-caput]") : null;
