@@ -349,24 +349,27 @@
     var from = Number(opts.wordFrom) || 1;
     var to = Number(opts.wordTo) || 0;
     if (from > 1 || to > 0) {
-      words = words.filter(function (w) {
+      var ranged = words.filter(function (w) {
         if (!w.number) return true; // eigen woorden hebben geen boeknummer
         return w.number >= from && (!to || w.number <= to);
       });
+      if (ranged.length) words = ranged;
     }
     return words;
   }
 
   function buildVocabCards(opts) {
-    opts = opts || state.setup;
+    opts = Object.assign({}, opts || state.setup);
     if (!opts.book && !opts.method) opts.book = state.setup.book;
     var words = selectedWords(opts);
 
     if (opts.weak) {
-      words = words.filter(function (w) {
+      var weak = words.filter(function (w) {
         var r = Store.getReview(w.id);
         return r.lapses > 0 || r.reps < 3 || r.due <= Date.now();
       });
+      if (weak.length) words = weak;
+      else toast("Geen lastige woorden nu — je oefent alle woorden.");
     }
 
     var now = Date.now();
