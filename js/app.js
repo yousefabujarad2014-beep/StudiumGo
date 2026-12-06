@@ -424,12 +424,19 @@
 
   function startSession(kind, opts) {
     clearInterval(state.timer);
+    opts = Object.assign({}, state.setup, opts || {});
     var cards;
     if (kind === "stems") cards = buildStemCards(opts && opts.size ? opts.size : 10);
-    else cards = buildVocabCards(opts || state.setup);
+    else cards = buildVocabCards(opts);
 
+    if (!cards.length && kind !== "stems") {
+      cards = buildVocabCards(Object.assign({}, opts, { weak: false, wordFrom: 1, wordTo: 0 }));
+    }
+    if (!cards.length && kind !== "stems") {
+      cards = buildVocabCards(Object.assign({}, opts, { weak: false, wordFrom: 1, wordTo: 0, caput: "all" }));
+    }
     if (!cards.length) {
-      toast("Geen woorden gevonden — kies een ander caput of zet de filter uit.");
+      toast("Geen woorden gevonden. Kies een ander leerjaar of caput.");
       return;
     }
 
