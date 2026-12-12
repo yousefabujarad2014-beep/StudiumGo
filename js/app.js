@@ -428,6 +428,8 @@
     });
     var ordered = shuffle(due).concat(shuffle(fresh), shuffle(known));
     var picked = ordered.slice(0, opts.size);
+    // behoud nummering per caput; sorteer voor duidelijke weergave
+    picked.sort(function(a,b){ return (Number(a.displayCaput||a.caput)-Number(b.displayCaput||b.caput)) || (Number(a.number||0)-Number(b.number||0)); });
 
     return shuffle(picked).map(function (w) {
       var dir = opts.direction === "both" ? (Math.random() < 0.5 ? "lat-nl" : "nl-lat") : opts.direction;
@@ -445,7 +447,7 @@
         accepted: expected,
         label: dir === "lat-nl" ? "Latijn \u2192 Nederlands" : "Nederlands \u2192 Latijn",
         meta: (w.displayCaput === 99 ? "Eigen woord" : "Caput " + (w.displayCaput || w.caput)) +
-          (w.number ? " \u00B7 woord " + w.number : "") + " \u00B7 " + w.pos + (gen ? " \u00B7 gen. " + displayLatin(gen) : "")      };
+          (w.number ? " \u00B7 nr. " + w.number : "") + " \u00B7 " + w.pos + (gen ? " \u00B7 gen. " + displayLatin(gen) : "")      };
     });
   }
 
