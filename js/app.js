@@ -753,8 +753,10 @@
       var list = Data.byBookCaput(book.id, c.n);
       var done = Store.masteredCount(list.map(function (w) { return w.id; }));
       var pct = list.length ? Math.round((done / list.length) * 100) : 0;
-      return '<button class="caput" type="button" data-caput="' + c.n + '">' +
-        '<strong>Caput ' + c.n + ' · ' + c.title + '</strong>' +
+      var locked = !isPremium() && (Number(state.setup.year) > 1 || c.n > 3);
+      var badge = (!isPremium() && Number(state.setup.year) === 1 && c.n <= 3) ? '<span class="badge">gratis</span> ' : (locked ? '<span class="badge lock">Premium</span> ' : '');
+      return '<button class="caput' + (locked ? ' locked' : '') + '" type="button" data-caput="' + c.n + '">' +
+        '<strong>' + badge + 'Caput ' + c.n + ' ? ' + c.title + '</strong>' +
         '<small>' + done + ' / ' + list.length + ' beheerst</small>' +
         '<span class="mini-bar"><i style="width:' + pct + '%"></i></span></button>';
     }).join("");
@@ -1304,7 +1306,15 @@
       if (gate) { showPremium(); return; }
       startSession("vocab", applyFreeLimit(state.setup));
     });
-    bind("btn-quick-stems", function () { startSession("stems", { size: 10, minutes: 0 }); });
+    bind("btn-quick-stems", function () {
+      if (!isPremium()) { showPremium(); return; }
+      startSession("stems", { size: 10, minutes: 0 });
+    });
+    bind("btn-quick-test", function () {
+      if (!isPremium()) { showPremium(); return; }
+      var opts = Object.assign({}, state.setup, { direction: "both", size: 20, minutes: 10, weak: true, caput: "all" });
+      startSession("vocab", opts);
+    });
     bind("grammar-practice", function () { startSession("stems", { size: 10, minutes: 0 }); });
 
     bind("btn-quick-dict", function () { renderDict(); show("dict"); });

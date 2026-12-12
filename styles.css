@@ -458,3 +458,7 @@ tr:last-child td { border-bottom: none; }
 .quick-premium{border-color:rgba(212,168,75,.35)}
 .word-gen{color:var(--muted);font-size:.92em}
 @media (max-width:900px){.plan-grid{grid-template-columns:1fr}}
+
+.caput.locked{opacity:.72}
+.badge.lock{background:rgba(212,168,75,.18);color:#d4a84b}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(109,212,138,.16);color:#6dd48a;font-size:.72rem;font-weight:700;vertical-align:middle;margin-right:6px}
