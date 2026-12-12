@@ -387,7 +387,7 @@
       Store.getCustom().forEach(function (c) {
         if (list.indexOf(c.caput) >= 0) add({
           id: c.id, key: normLatin(c.latin), latin: c.latin, dutch: c.dutch,
-          caput: c.caput, pos: "zn.", custom: true
+          caput: c.caput, pos: c.pos || "zn.", gen: c.gen || "", number: c.number || 0, custom: true
         }, c.caput);
       });
     }
@@ -1362,6 +1362,32 @@
     });
 
     bind("custom-add", addCustom);
+    bind("bulk-import-btn", function () {
+      var raw = ($("bulk-import").value || "").trim();
+      if (!raw) { toast("Plak eerst een lijst."); return; }
+      var lines = raw.split(/?
+/).map(function(l){ return l.trim(); }).filter(Boolean);
+      var data = Store.getData();
+      var added = 0;
+      lines.forEach(function(line){
+        var parts = line.split(";").map(function(x){ return (x||"").trim(); });
+        if (parts.length < 3) return;
+        var caput = Number(parts[0]) || 99;
+        var number = Number(parts[1]) || 0;
+        var latin = parts[2] || "";
+        var gen = parts.length >= 5 ? (parts[3] || "") : "";
+        var dutch = parts.length >= 5 ? (parts[4] || "") : (parts[3] || "");
+        if (!latin || !dutch) return;
+        var key = normLatin(latin);
+        if (data.custom.some(function(c){ return normLatin(c.latin)===key; })) return;
+        data.custom.push({ id: "c-" + Date.now() + "-" + Math.floor(Math.random()*100000) + "-" + added, latin: latin, dutch: dutch, caput: caput, number: number, gen: gen, pos: "zn." });
+        added++;
+      });
+      Store.setData(data);
+      $("bulk-import").value = "";
+      renderSettings(); updateHome();
+      toast(added ? (added + " woorden geïmporteerd.") : "Geen nieuwe woorden gevonden.");
+    });
     bind("data-export", function () {
       download("studium-gegevens.json", Store.exportData(), "application/json");
       toast("Backup gedownload — inclusief alle profielen.");
