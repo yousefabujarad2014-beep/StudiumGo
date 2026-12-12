@@ -43,6 +43,52 @@
     state.toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
   }
 
+  var PREMIUM_KEY = "studiumgo.premium.v1";
+  var PREMIUM_CODE = "STUDIUMGO-2026";
+  function isPremium() { try { return localStorage.getItem(PREMIUM_KEY) === "1"; } catch (e) { return false; } }
+  function setPremium(v) { try { if (v) localStorage.setItem(PREMIUM_KEY, "1"); else localStorage.removeItem(PREMIUM_KEY); } catch (e) {} }
+  function requiresPremium(opts) {
+    opts = opts || state.setup;
+    if (isPremium()) return false;
+    var year = Number(opts.year || state.setup.year || 1);
+    if (year > 1) return "year";
+    var cap = String(opts.caput || "all");
+    if (cap === "all") return false; // limited at runtime to 1-3 for free
+    if (cap.indexOf("-") >= 0) {
+      var parts = cap.split("-");
+      var to = Number(parts[1])||12;
+      return (to > 3) ? "caput" : false;
+    }
+    return Number(cap) > 3 ? "caput" : false;
+  }
+  function applyFreeLimit(opts) {
+    opts = Object.assign({}, opts || state.setup);
+    if (isPremium()) return opts;
+    opts.year = 1; opts.book = "pegasus-1";
+    var cap = String(opts.caput || "all");
+    if (cap === "all" || cap === "1-12") opts.caput = "1-3";
+    else if (cap.indexOf("-") >= 0) {
+      var parts = cap.split("-");
+      var from = Math.min(Math.max(Number(parts[0])||1,1), 3);
+      var to = Math.min(Math.max(Number(parts[1])||3,1), 3);
+      opts.caput = from + "-" + to;
+    } else {
+      var n = Number(cap);
+      if (!(n >= 1 && n <= 3)) opts.caput = "1-3";
+    }
+    return opts;
+  }
+  function showPremium() {
+    var st = $("premium-status");
+    if (st) st.textContent = isPremium() ? "Premium is actief op dit toestel." : "Gratis versie actief (1e middelbaar, module 1–3).";
+    var inp = $("premium-code"); if (inp) inp.value = "";
+    show("premium");
+  }
+  function openWhatsApp(text) {
+    var url = "https://wa.me/?text=" + encodeURIComponent(text);
+    window.open(url, "_blank", "noopener");
+  }
+
   function show(name) {
     var s = state.session;
     if (state.screen === "session" && name !== "session" && s && !s.finished) suspendSession();
@@ -127,7 +173,7 @@
     var year = Number(account && account.year) || Number(settings.year) || 1;
     if (!Data.findYear(year)) year = 1;
     state.setup.year = year;
-    state.setup.book = "pegasus-" + year; // altijd Pegasus Novus
+    state.setup.book = "pegasus-" + year; // vaste module-reeks
     state.accountYear = year;
     Store.setSetting("year", year);
     Store.setSetting("book", state.setup.book);
@@ -141,7 +187,7 @@
 
     $("account-year-wrap").classList.toggle("hidden", state.accountMode !== "register");
     $("account-year").innerHTML = yearButtonsHtml(state.accountYear);
-    $("account-book").textContent = "Boek: Pegasus Novus " + state.accountYear;
+    $("account-book").textContent = "Latijn " + Data.findYear(state.accountYear).label + " · Module 1–12";
 
     var users = Accounts.list();
     $("account-existing").innerHTML = users.length
@@ -387,18 +433,19 @@
       var dir = opts.direction === "both" ? (Math.random() < 0.5 ? "lat-nl" : "nl-lat") : opts.direction;
       var lat = normLatin(w.latin);
       var expected = dir === "lat-nl" ? dutchAnswers(w.dutch) : [lat];
+      var gen = (w.gen && w.pos === "zn.") ? String(w.gen) : "";
+      var latinLabel = displayLatin(w.latin) + (gen ? ", " + displayLatin(gen) : "");
       return {
         kind: "vocab",
         id: w.id,
         word: w,
         direction: dir,
-        prompt: dir === "lat-nl" ? displayLatin(w.latin) : w.dutch,
-        answerText: dir === "lat-nl" ? w.dutch : displayLatin(w.latin),
+        prompt: dir === "lat-nl" ? latinLabel : w.dutch,
+        answerText: dir === "lat-nl" ? w.dutch : latinLabel,
         accepted: expected,
-        label: dir === "lat-nl" ? "Latijn → Nederlands" : "Nederlands → Latijn",
+        label: dir === "lat-nl" ? "Latijn \u2192 Nederlands" : "Nederlands \u2192 Latijn",
         meta: (w.displayCaput === 99 ? "Eigen woord" : "Caput " + (w.displayCaput || w.caput)) +
-          (w.number ? " · woord " + w.number : "") + " · " + w.pos
-      };
+          (w.number ? " \u00B7 woord " + w.number : "") + " \u00B7 " + w.pos + (gen ? " \u00B7 gen. " + displayLatin(gen) : "")      };
     });
   }
 
@@ -425,6 +472,8 @@
   function startSession(kind, opts) {
     clearInterval(state.timer);
     opts = Object.assign({}, state.setup, opts || {});
+    if (requiresPremium(opts)) { showPremium(); return; }
+    opts = applyFreeLimit(opts);
     var cards;
     if (kind === "stems") cards = buildStemCards(opts && opts.size ? opts.size : 10);
     else cards = buildVocabCards(opts);
@@ -759,7 +808,10 @@
 
   function quickStart(caput) {
     if (caput) state.setup.caput = String(caput);
-    startSession("vocab", state.setup);
+    var opts = Object.assign({}, state.setup);
+    var gate = requiresPremium(opts);
+    if (gate) { showPremium(); return; }
+    startSession("vocab", applyFreeLimit(opts));
   }
 
   /* ---------------------------------------------------------------- */
@@ -785,9 +837,10 @@
       var key = normLatin(w.latin);
       var label = (w.corrected ? "aangepast · " : "") +
         (w.caput === 99 ? "eigen" : "caput " + Data.findBook(state.setup.book).assign(w));
-      return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '"><span class="lat">' + esc(displayLatin(w.latin)) + '</span>' +
+      var gen = (w.gen && w.pos === "zn.") ? ', <span class="word-gen">' + esc(displayLatin(w.gen)) + '</span>' : '';
+      return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '"><span class="lat">' + esc(displayLatin(w.latin)) + gen + '</span>' +
         '<span class="nl">' + esc(w.dutch) + '</span>' + badge +
-        '<span class="tag">' + esc(label) + '</span>' +
+        '<span class="tag">' + esc(label) + (w.gen && w.pos==="zn." ? " · gen." : "") + '</span>' +
         '<button class="fix-btn" type="button" data-fix="' + esc(key) + '" title="Vertaling corrigeren" aria-label="Vertaling van ' + esc(displayLatin(w.latin)) + ' corrigeren">✎</button></div>';
     }).join("") || '<p class="muted">Geen woorden gevonden.</p>';
   }
@@ -1231,8 +1284,26 @@
 
     bind("btn-go-setup", function () { quickStart(); });
     bind("btn-open-setup", function () { openSetup(); });
+    bind("btn-quick-premium", function () { showPremium(); });
+    bind("premium-back", function () { show("home"); });
+    bind("btn-whatsapp-parent", function () {
+      openWhatsApp("Hey mama/papa, mag ik StudiumGo Premium voor Latijn? Dat kost €9,99 voor een heel schooljaar (zonder automatische verlenging). Daarmee kan ik alle leerjaren (1e–6de), alle modules, de slimme toetsmodus en onbeperkte stamtijden oefenen. Je kan betalen via Bancontact. Alvast bedankt!");
+    });
+    bind("btn-whatsapp-school", function () {
+      openWhatsApp("Dag, ik had interesse in een StudiumGo schoollicentie voor Latijn (€99–€199 per schooljaar). Daarmee kan een leerkracht de voortgang van de klas volgen en snel overhoringen maken. Kunnen we de mogelijkheden bespreken?");
+    });
+    bind("premium-activate", function () {
+      var code = ($("premium-code").value || "").trim().toUpperCase();
+      if (!code) { toast("Vul een activatiecode in."); return; }
+      if (code === PREMIUM_CODE) { setPremium(true); toast("Premium geactiveerd. Veel succes!"); showPremium(); renderHome(); }
+      else { toast("Deze code is niet juist."); }
+    });
     bind("setup-back", function () { show("home"); });
-    bind("btn-start", function () { startSession("vocab", state.setup); });
+    bind("btn-start", function () {
+      var gate = requiresPremium(state.setup);
+      if (gate) { showPremium(); return; }
+      startSession("vocab", applyFreeLimit(state.setup));
+    });
     bind("btn-quick-stems", function () { startSession("stems", { size: 10, minutes: 0 }); });
     bind("grammar-practice", function () { startSession("stems", { size: 10, minutes: 0 }); });
 
@@ -1403,7 +1474,7 @@
     function chooseYear(n) {
       var year = Number(n) || 1;
       state.setup.year = year;
-      state.setup.book = "pegasus-" + year; // altijd Pegasus Novus
+      state.setup.book = "pegasus-" + year; // vaste module-reeks
       state.accountYear = year;
       persistYear();
       renderSetup();

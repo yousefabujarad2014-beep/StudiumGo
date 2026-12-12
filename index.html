@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>StudiumGo — Latijn leren, elke dag een beetje</title>
   <meta name="description" content="StudiumGo is een gratis, offline Latijnse woordjes-app. Oefen flashcards per caput, met slimme herhaling, stamtijden, grammatica en voortgangsstatistieken." />
-  <meta name="keywords" content="Latijn leren, Latijnse woordjes, flashcards, Pegasus Novus, grammatica, stamtijden, woordenschat" />
+  <meta name="keywords" content="Latijn leren, Latijnse woordjes, flashcards, Latijn modules, grammatica, stamtijden, woordenschat" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
   <link rel="canonical" href="https://yousefabujarad2014-beep.github.io/StudiumGo/" />
   <meta property="og:type" content="website" />
@@ -92,7 +92,7 @@
       <div class="seo-intro">
         <p class="hero-kicker">GRATIS · OFFLINE · NEDERLANDS</p>
         <h1>Latijn leren met StudiumGo</h1>
-        <p>Gratis Latijnse woordjes oefenen voor het 1e tot 6de middelbaar. 736 woorden uit Pegasus Novus, flashcards in twee richtingen, slimme herhaling, stamtijden, grammatica, een woordenboek en voortgang per caput. Werkt offline op telefoon en laptop.</p>
+        <p>Gratis Latijnse woordjes oefenen voor het 1e tot 6de middelbaar. 736 woorden, flashcards in twee richtingen, slimme herhaling, stamtijden, grammatica, een woordenboek en voortgang per caput. Werkt offline op telefoon en laptop.</p>
       </div>
       <div class="panel wide account-card">
         <h2>StudiumGo-account</h2>
@@ -111,7 +111,7 @@
             <button type="button" data-year="5">5de middelbaar</button>
             <button type="button" data-year="6">6de middelbaar</button>
           </div>
-          <p class="muted" id="account-book">Boek: Pegasus Novus 1</p>
+          <p class="muted" id="account-book">Boek: Latijn modules 1</p>
         </div>
         <div id="account-existing"></div>
         <label class="field-label" for="account-name">Gebruikersnaam</label>
@@ -160,10 +160,11 @@
         <button class="quick" id="btn-quick-analysis" type="button"><span>📊</span><strong>Analyse</strong><small>voortgang per caput</small></button>
         <button class="quick" id="btn-quick-leaderboard" type="button"><span>🏆</span><strong>Ranglijst</strong><small>lokale profielen</small></button>
         <button class="quick" id="btn-quick-guide" type="button"><span>🧭</span><strong>Studiegids</strong><small>Latijn leren & toets</small></button>
+        <button class="quick quick-premium" id="btn-quick-premium" type="button"><span>?</span><strong>Premium</strong><small>schooljaar &amp; schoollicentie</small></button>
       </div>
 
       <div class="panel capitula-panel">
-        <div class="panel-head"><h2>Lesboek</h2><span id="method-note">Pegasus Novus</span></div>
+        <div class="panel-head"><h2>Jouw reeks</h2><span id="method-note">Latijn 1e–6de jaar</span></div>
         <h3>Leerjaar</h3>
         <div class="segment" id="home-years"></div>
         <h3>Kies een caput en start meteen</h3>
@@ -432,8 +433,69 @@
       </div>
     </section>
 
+
+    <!-- ==================== PREMIUM ==================== -->
+    <section class="screen" id="screen-premium">
+      <div class="panel wide">
+        <h2>StudiumGo Premium</h2>
+        <p class="muted">Het 1e middelbaar en de eerste modules zijn gratis, zodat je rustig kan starten. Wil je alles? Kies dan Premium voor één schooljaar.</p>
+
+        <div class="plan-grid">
+          <div class="plan-card">
+            <p class="plan-kicker">Gratis</p>
+            <h3>Start</h3>
+            <div class="plan-price">€ 0</div>
+            <ul class="plan-list">
+              <li>1e middelbaar</li>
+              <li>Module 1 t/m 3</li>
+              <li>Basis flashcards &amp; herhaling</li>
+              <li>Woordenboek + genitief</li>
+            </ul>
+          </div>
+          <div class="plan-card plan-featured">
+            <p class="plan-kicker">Aanbevolen</p>
+            <h3>Premium leerling</h3>
+            <div class="plan-price">€ 9,99 <small>/ schooljaar</small></div>
+            <ul class="plan-list">
+              <li>Alle leerjaren (1e t/m 6de)</li>
+              <li>Alle modules en woordnummers</li>
+              <li>Slimme toetsmodus</li>
+              <li>Onbeperkte stamtijden</li>
+              <li>Geen automatische verlenging</li>
+            </ul>
+            <button class="btn primary" id="btn-whatsapp-parent" type="button">Stuur WhatsApp naar je ouders</button>
+            <p class="hint-small">De knop opent een kant-en-klaar bericht. Je ouders kunnen daarna eenvoudig via Bancontact betalen.</p>
+          </div>
+          <div class="plan-card">
+            <p class="plan-kicker">Voor scholen</p>
+            <h3>Leerkracht / school</h3>
+            <div class="plan-price">€ 99–€ 199 <small>/ schooljaar</small></div>
+            <ul class="plan-list">
+              <li>Klas- of schoollicentie</li>
+              <li>Voortgang van de klas volgen</li>
+              <li>Snel overhoringen maken</li>
+              <li>Op maat voor de school</li>
+            </ul>
+            <button class="btn" id="btn-whatsapp-school" type="button">Vraag schoollicentie aan</button>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <h3>Heb je al betaald?</h3>
+          <p class="muted">Voer de activatiecode in die je na betaling ontvangt.</p>
+          <div class="custom-form">
+            <input id="premium-code" type="text" placeholder="Activatiecode" aria-label="Activatiecode" />
+            <button class="btn primary" id="premium-activate" type="button">Activeren</button>
+          </div>
+          <p class="muted" id="premium-status"></p>
+        </div>
+
+        <p class="hint-small">Betaling wordt na je bericht veilig afgesproken (o.a. Bancontact). Geen automatische verlenging. Voor actieve betaalde toegang werkt StudiumGo onder een eigen Belgische onderneming en op een eigen domeinnaam.</p>
+        <div class="panel-actions"><button class="btn ghost" id="premium-back" type="button">← Terug</button></div>
+      </div>
+    </section>
     <footer class="foot">StudiumGo · <em>Disce cotidie.</em> · gratis &amp; offline<br />
-      Latijnse woordjes leren voor 1e–6de middelbaar · Pegasus Novus · 736 woorden<br /><small id="app-version">versie 2026-12-06</small></footer>
+      Latijnse woordjes leren voor 1e–6de middelbaar · eigen modules · 736 woorden<br /><small id="app-version">versie 2026-12-11</small></footer>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

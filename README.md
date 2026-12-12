@@ -8,7 +8,7 @@ Het idee is vergelijkbaar met verbum.be (flashcards per caput, directe feedback,
 
 - ✅ **Volledig gratis** — geen betaalmuur, geen proefversie.
 - 👤 **Account is verplicht** — maak een profiel met gebruikersnaam, wachtwoord en **leerjaar** (1e tot en met 6de middelbaar). Je voortgang, fouten, eigen woorden en instellingen worden **per account apart** bewaard. Er is geen gastmodus.
-- 📖 **Altijd Pegasus Novus** — je kiest geen boek; StudiumGo gebruikt altijd **Pegasus Novus**. Bij het aanmaken van je account kies je je leerjaar, waarna je **Pegasus Novus 1 t/m 6** krijgt met een eigen woordniveau per leerjaar. Daarna volgt `caput 1 … 12`, een bereik (bijv. caput 2 t/m 4) en desnoods een **woordnummer-bereik** (bijv. woord 1 t/m 20). De woordindeling is eigen en vrij — geen officiële boeklijsten.
+- 📖 **Altijd Latijn modules (eigen indeling)** — je kiest geen boek; StudiumGo gebruikt altijd **Latijn modules (eigen indeling)**. Bij het aanmaken van je account kies je je leerjaar, waarna je **Latijn modules (eigen indeling) 1 t/m 6** krijgt met een eigen woordniveau per leerjaar. Daarna volgt `caput 1 … 12`, een bereik (bijv. caput 2 t/m 4) en desnoods een **woordnummer-bereik** (bijv. woord 1 t/m 20). De woordindeling is eigen en vrij — geen officiële boeklijsten.
 - 📚 **736 Latijnse woorden**, verdeeld over **12 capita** en **6 leerjaren**: 448 basiswoorden (1e–3de) en 288 geavanceerde woorden (4e–6de).
 - 🔁 **Slimme herhaling** — SM-2-achtige spacing: woorden die je fout had komen sneller terug, woorden die je beheerst later.
 - ↔️ **Twee richtingen** — Latijn → Nederlands, Nederlands → Latijn of gemengd. Directe feedback met het juiste antwoord.
@@ -57,7 +57,7 @@ Een goed antwoord geeft 10 punten (5 als je een hint gebruikte). Na een goed ant
 ```
 index.html            alle schermen van de app
 styles.css            responsive vormgeving, licht/donker, print-stijl
-js/data.js            736 woorden, 6 leerjaren (Pegasus Novus 1/2/3/4/5/6), 12 capita, 30 stamtijden, grammatica
+js/data.js            736 woorden, 6 leerjaren (Latijn modules (eigen indeling) 1/2/3/4/5/6), 12 capita, 30 stamtijden, grammatica
 js/accounts.js        lokale profielen (gebruikersnaam + wachtwoord)
 js/storage.js         voortgang per account, spaced repetition, streaks, prestaties, eigen woorden
 js/audio.js           geluiden via Web Audio

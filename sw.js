@@ -1,5 +1,5 @@
 /* StudiumGo — service worker: offline cache, netwerk-first voor pagina's. */
-var CACHE = "studiumgo-v11";
+var CACHE = "studiumgo-v12";
 var ASSETS = [
   "./",
   "./index.html",
