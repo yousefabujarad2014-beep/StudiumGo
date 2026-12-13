@@ -294,7 +294,8 @@
     Store.getCustom().forEach(function (c) {
       out.push(fix({
         id: c.id, key: normLatin(c.latin), latin: c.latin, dutch: c.dutch,
-        caput: c.caput || 99, pos: "zn.", custom: true
+        caput: c.caput || 99, number: c.number || 0,
+        gen: c.gen || "", pos: c.pos || "zn.", custom: true
       }));
     });
     return out;
@@ -839,8 +840,10 @@
       var r = reviews[w.id];
       var badge = r && r.reps >= 3 && r.interval >= 7 ? '<span class="badge">beheerst</span>' : "";
       var key = normLatin(w.latin);
-      var label = (w.corrected ? "aangepast · " : "") +
-        (w.caput === 99 ? "eigen" : "caput " + Data.findBook(state.setup.book).assign(w));
+      var capLabel = w.custom
+        ? (w.caput && w.caput !== 99 ? "eigen · caput " + w.caput : "eigen")
+        : "caput " + Data.findBook(state.setup.book).assign(w);
+      var label = (w.corrected ? "aangepast · " : "") + capLabel + (w.number ? " · nr. " + w.number : "");
       var gen = (w.gen && w.pos === "zn.") ? ', <span class="word-gen">' + esc(displayLatin(w.gen)) + '</span>' : '';
       return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '"><span class="lat">' + esc(displayLatin(w.latin)) + gen + '</span>' +
         '<span class="nl">' + esc(w.dutch) + '</span>' + badge +
@@ -1365,28 +1368,28 @@
     bind("bulk-import-btn", function () {
       var raw = ($("bulk-import").value || "").trim();
       if (!raw) { toast("Plak eerst een lijst."); return; }
-      var lines = raw.split(/?
-/).map(function(l){ return l.trim(); }).filter(Boolean);
-      var data = Store.getData();
-      var added = 0;
-      lines.forEach(function(line){
-        var parts = line.split(";").map(function(x){ return (x||"").trim(); });
-        if (parts.length < 3) return;
-        var caput = Number(parts[0]) || 99;
+      var lines = raw.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+      var existing = {};
+      Store.getCustom().forEach(function (c) { existing[normLatin(c.latin)] = true; });
+      var added = 0, skipped = 0;
+      lines.forEach(function (line) {
+        var parts = line.split(";").map(function (x) { return (x || "").trim(); });
+        if (parts.length < 3) { skipped++; return; }
+        var caput = Math.max(1, Math.min(99, Number(parts[0]) || 99));
         var number = Number(parts[1]) || 0;
         var latin = parts[2] || "";
         var gen = parts.length >= 5 ? (parts[3] || "") : "";
         var dutch = parts.length >= 5 ? (parts[4] || "") : (parts[3] || "");
-        if (!latin || !dutch) return;
+        if (!latin || !dutch) { skipped++; return; }
         var key = normLatin(latin);
-        if (data.custom.some(function(c){ return normLatin(c.latin)===key; })) return;
-        data.custom.push({ id: "c-" + Date.now() + "-" + Math.floor(Math.random()*100000) + "-" + added, latin: latin, dutch: dutch, caput: caput, number: number, gen: gen, pos: "zn." });
+        if (existing[key]) { skipped++; return; }
+        existing[key] = true;
+        Store.addCustom(latin, dutch, caput, { number: number, gen: gen, pos: "zn." });
         added++;
       });
-      Store.setData(data);
       $("bulk-import").value = "";
       renderSettings(); updateHome();
-      toast(added ? (added + " woorden geïmporteerd.") : "Geen nieuwe woorden gevonden.");
+      toast(added ? (added + " woorden geïmporteerd." + (skipped ? " " + skipped + " overgeslagen." : "")) : "Geen nieuwe woorden gevonden.");
     });
     bind("data-export", function () {
       download("studium-gegevens.json", Store.exportData(), "application/json");

@@ -228,10 +228,22 @@
 
   function getCustom() { return read().custom; }
 
-  function addCustom(latin, dutch, caput) {
+  function addCustom(latin, dutch, caput, extra) {
     var data = read();
-    data.custom.push({ id: "c-" + Date.now() + "-" + Math.floor(Math.random() * 1000), latin: latin, dutch: dutch, caput: caput || 99 });
+    var entry = {
+      id: "c-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      latin: latin,
+      dutch: dutch,
+      caput: caput || 99
+    };
+    if (extra && typeof extra === "object") {
+      entry.number = Number(extra.number) || 0;
+      entry.gen = String(extra.gen || "");
+      entry.pos = String(extra.pos || "zn.");
+    }
+    data.custom.push(entry);
     write(data);
+    return entry;
   }
 
   function removeCustom(id) {
