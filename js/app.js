@@ -429,10 +429,12 @@
     });
     var ordered = shuffle(due).concat(shuffle(fresh), shuffle(known));
     var picked = ordered.slice(0, opts.size);
-    // behoud nummering per caput; sorteer voor duidelijke weergave
+    // bij een specifiek caput of nummerbereik: volg nummering; anders slim gemengd
+    var keepOrder = String(opts.caput || "all") !== "all" || (Number(opts.wordFrom) || 1) > 1 || (Number(opts.wordTo) || 0) > 0;
     picked.sort(function(a,b){ return (Number(a.displayCaput||a.caput)-Number(b.displayCaput||b.caput)) || (Number(a.number||0)-Number(b.number||0)); });
+    if (!keepOrder) picked = shuffle(picked);
 
-    return shuffle(picked).map(function (w) {
+    return picked.map(function (w) {
       var dir = opts.direction === "both" ? (Math.random() < 0.5 ? "lat-nl" : "nl-lat") : opts.direction;
       var lat = normLatin(w.latin);
       var expected = dir === "lat-nl" ? dutchAnswers(w.dutch) : [lat];
@@ -1368,23 +1370,25 @@
     bind("bulk-import-btn", function () {
       var raw = ($("bulk-import").value || "").trim();
       if (!raw) { toast("Plak eerst een lijst."); return; }
-      var lines = raw.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+      var lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
       var existing = {};
-      Store.getCustom().forEach(function (c) { existing[normLatin(c.latin)] = true; });
+      allWords().forEach(function (w) { existing[normLatin(w.latin)] = true; });
       var added = 0, skipped = 0;
       lines.forEach(function (line) {
-        var parts = line.split(";").map(function (x) { return (x || "").trim(); });
+        if (/^(caput|nummer|nr\.?|latijn)/i.test(line)) return; // kopregel overslaan
+        var sep = line.indexOf("\t") >= 0 ? "\t" : ";";
+        var parts = line.split(sep).map(function (x) { return (x || "").trim(); });
         if (parts.length < 3) { skipped++; return; }
         var caput = Math.max(1, Math.min(99, Number(parts[0]) || 99));
-        var number = Number(parts[1]) || 0;
+        var number = Math.max(0, Number(parts[1]) || 0);
         var latin = parts[2] || "";
         var gen = parts.length >= 5 ? (parts[3] || "") : "";
-        var dutch = parts.length >= 5 ? (parts[4] || "") : (parts[3] || "");
+        var dutch = parts.length >= 5 ? (parts.slice(4).join(sep) || "") : (parts[3] || "");
         if (!latin || !dutch) { skipped++; return; }
         var key = normLatin(latin);
-        if (existing[key]) { skipped++; return; }
+        if (!key || existing[key]) { skipped++; return; }
         existing[key] = true;
-        Store.addCustom(latin, dutch, caput, { number: number, gen: gen, pos: "zn." });
+        Store.addCustom(latin, dutch, caput, { number: number, gen: gen, pos: gen ? "zn." : "" });
         added++;
       });
       $("bulk-import").value = "";
