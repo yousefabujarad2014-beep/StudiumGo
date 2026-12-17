@@ -829,10 +829,18 @@
     var raw = $("dict-search").value;
     var qLatin = normLatin(raw);
     var qDutch = normDutch(raw);
+    var caputFilter = $("dict-caput") ? $("dict-caput").value : "all";
     var words = allWords().filter(function (w) {
+      var cap = w.custom ? (w.caput || 99) : Data.findBook(state.setup.book).assign(w);
+      if (caputFilter !== "all" && String(cap) !== String(caputFilter)) return false;
       if (!qLatin && !qDutch) return true;
       return (qLatin && normLatin(w.latin).indexOf(qLatin) >= 0) ||
         (qDutch && normDutch(w.dutch).indexOf(qDutch) >= 0);
+    });
+    words.sort(function(a,b){
+      var ca = a.custom ? (a.caput||99) : Data.findBook(state.setup.book).assign(a);
+      var cb = b.custom ? (b.caput||99) : Data.findBook(state.setup.book).assign(b);
+      return (Number(ca)-Number(cb)) || (Number(a.number||0)-Number(b.number||0)) || normLatin(a.latin).localeCompare(normLatin(b.latin));
     });
     var shown = Math.min(300, words.length);
     $("dict-count").textContent = words.length + " woorden gevonden" +
@@ -845,9 +853,10 @@
       var capLabel = w.custom
         ? (w.caput && w.caput !== 99 ? "eigen · caput " + w.caput : "eigen")
         : "caput " + Data.findBook(state.setup.book).assign(w);
-      var label = (w.corrected ? "aangepast · " : "") + capLabel + (w.number ? " · nr. " + w.number : "");
+      var nr = w.number ? '<span class="tag" style="min-width:54px">nr. ' + esc(String(w.number)) + '</span>' : '<span class="tag" style="min-width:54px">nr. -</span>';
+      var label = (w.corrected ? "aangepast · " : "") + capLabel;
       var gen = (w.gen && w.pos === "zn.") ? ', <span class="word-gen">' + esc(displayLatin(w.gen)) + '</span>' : '';
-      return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '"><span class="lat">' + esc(displayLatin(w.latin)) + gen + '</span>' +
+      return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '">' + nr + '<span class="lat">' + esc(displayLatin(w.latin)) + gen + '</span>' +
         '<span class="nl">' + esc(w.dutch) + '</span>' + badge +
         '<span class="tag">' + esc(label) + (w.gen && w.pos==="zn." ? " · gen." : "") + '</span>' +
         '<button class="fix-btn" type="button" data-fix="' + esc(key) + '" title="Vertaling corrigeren" aria-label="Vertaling van ' + esc(displayLatin(w.latin)) + ' corrigeren">✎</button></div>';
@@ -1324,8 +1333,44 @@
     });
     bind("grammar-practice", function () { startSession("stems", { size: 10, minutes: 0 }); });
 
-    bind("btn-quick-dict", function () { renderDict(); show("dict"); });
+    bind("btn-quick-dict", function () {
+      var dc = $("dict-caput");
+      if (dc) {
+        var c = String(state.setup.caput || "all");
+        dc.value = (c !== "all" && c.indexOf("-") < 0) ? c : "all";
+      }
+      renderDict(); show("dict");
+    });
     bind("dict-back", function () { closeCorrection(); show("home"); });
+    bind("dict-print", function () {
+      var raw = $("dict-search").value;
+      var qLatin = normLatin(raw);
+      var qDutch = normDutch(raw);
+      var caputFilter = $("dict-caput") ? $("dict-caput").value : "all";
+      var words = allWords().filter(function (w) {
+        var cap = w.custom ? (w.caput || 99) : Data.findBook(state.setup.book).assign(w);
+        if (caputFilter !== "all" && String(cap) !== String(caputFilter)) return false;
+        if (!qLatin && !qDutch) return true;
+        return (qLatin && normLatin(w.latin).indexOf(qLatin) >= 0) || (qDutch && normDutch(w.dutch).indexOf(qDutch) >= 0);
+      });
+      words.sort(function(a,b){
+        var ca = a.custom ? (a.caput||99) : Data.findBook(state.setup.book).assign(a);
+        var cb = b.custom ? (b.caput||99) : Data.findBook(state.setup.book).assign(b);
+        return (Number(ca)-Number(cb)) || (Number(a.number||0)-Number(b.number||0)) || normLatin(a.latin).localeCompare(normLatin(b.latin));
+      });
+      var lines = words.map(function(w){
+        var cap = w.custom ? (w.caput || 99) : Data.findBook(state.setup.book).assign(w);
+        var gen = (w.gen && w.pos === "zn.") ? (", " + displayLatin(w.gen)) : "";
+        return (cap===99?"Eigen":("Caput "+cap)) + "\t" + (w.number||"") + "\t" + displayLatin(w.latin) + gen + "\t" + w.dutch;
+      });
+      var text = "Caput\tNr\tLatijn\tNederlands\n" + lines.join("\n");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function(){ toast("Woordenlijst gekopieerd (" + words.length + " woorden)."); }).catch(function(){ download("woordenlijst.txt", text, "text/plain;charset=utf-8"); toast("Woordenlijst gedownload."); });
+      } else {
+        download("woordenlijst.txt", text, "text/plain;charset=utf-8");
+        toast("Woordenlijst gedownload.");
+      }
+    });
     bind("btn-quick-grammar", function () { renderGrammar(); show("grammar"); });
     bind("grammar-back", function () { show("home"); });
     bind("btn-quick-errors", function () { renderErrors(); show("errors"); });
@@ -1443,6 +1488,7 @@
     });
 
     $("dict-search").addEventListener("input", renderDict);
+    if ($("dict-caput")) $("dict-caput").addEventListener("change", renderDict);
 
     $("dict-list").addEventListener("click", function (e) {
       var btn = e.target && e.target.closest ? e.target.closest("[data-fix]") : null;
