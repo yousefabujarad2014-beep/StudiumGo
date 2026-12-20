@@ -825,23 +825,45 @@
   /* Woordenboek                                                      */
   /* ---------------------------------------------------------------- */
 
-  function renderDict() {
+  function dictNumbered() {
+    var map = {};
+    Data.byBookCaput(state.setup.book, "all").forEach(function (w) { map[w.id] = w; });
+    return map;
+  }
+
+  function dictRows() {
     var raw = $("dict-search").value;
     var qLatin = normLatin(raw);
     var qDutch = normDutch(raw);
     var caputFilter = $("dict-caput") ? $("dict-caput").value : "all";
+    var numbered = dictNumbered();
+    function info(w) {
+      var n = numbered[w.id] || {};
+      return {
+        cap: w.custom ? (w.caput || 99) : (n.bookCaput || w.caput || 1),
+        num: w.custom ? (w.number || 0) : (n.number || 0)
+      };
+    }
     var words = allWords().filter(function (w) {
-      var cap = w.custom ? (w.caput || 99) : Data.findBook(state.setup.book).assign(w);
-      if (caputFilter !== "all" && String(cap) !== String(caputFilter)) return false;
+      var i = info(w);
+      if (caputFilter !== "all" && String(i.cap) !== String(caputFilter)) return false;
       if (!qLatin && !qDutch) return true;
       return (qLatin && normLatin(w.latin).indexOf(qLatin) >= 0) ||
         (qDutch && normDutch(w.dutch).indexOf(qDutch) >= 0);
     });
-    words.sort(function(a,b){
-      var ca = a.custom ? (a.caput||99) : Data.findBook(state.setup.book).assign(a);
-      var cb = b.custom ? (b.caput||99) : Data.findBook(state.setup.book).assign(b);
-      return (Number(ca)-Number(cb)) || (Number(a.number||0)-Number(b.number||0)) || normLatin(a.latin).localeCompare(normLatin(b.latin));
+    words.sort(function (x, y) {
+      var ix = info(x), iy = info(y);
+      return (Number(ix.cap) - Number(iy.cap)) ||
+        (Number(ix.num) - Number(iy.num)) ||
+        normLatin(x.latin).localeCompare(normLatin(y.latin));
     });
+    return { words: words, info: info };
+  }
+
+  function renderDict() {
+    var data = dictRows();
+    var words = data.words;
+    var info = data.info;
     var shown = Math.min(300, words.length);
     $("dict-count").textContent = words.length + " woorden gevonden" +
       (shown < words.length ? " · eerste " + shown + " getoond" : "");
@@ -850,15 +872,18 @@
       var r = reviews[w.id];
       var badge = r && r.reps >= 3 && r.interval >= 7 ? '<span class="badge">beheerst</span>' : "";
       var key = normLatin(w.latin);
+      var i = info(w);
       var capLabel = w.custom
         ? (w.caput && w.caput !== 99 ? "eigen · caput " + w.caput : "eigen")
-        : "caput " + Data.findBook(state.setup.book).assign(w);
-      var nr = w.number ? '<span class="tag" style="min-width:54px">nr. ' + esc(String(w.number)) + '</span>' : '<span class="tag" style="min-width:54px">nr. -</span>';
+        : "caput " + i.cap;
+      var nr = i.num
+        ? '<span class="tag" style="min-width:54px">nr. ' + esc(String(i.num)) + '</span>'
+        : '<span class="tag" style="min-width:54px">nr. -</span>';
       var label = (w.corrected ? "aangepast · " : "") + capLabel;
       var gen = (w.gen && w.pos === "zn.") ? ', <span class="word-gen">' + esc(displayLatin(w.gen)) + '</span>' : '';
       return '<div class="dict-row' + (w.corrected ? " corrected" : "") + '">' + nr + '<span class="lat">' + esc(displayLatin(w.latin)) + gen + '</span>' +
         '<span class="nl">' + esc(w.dutch) + '</span>' + badge +
-        '<span class="tag">' + esc(label) + (w.gen && w.pos==="zn." ? " · gen." : "") + '</span>' +
+        '<span class="tag">' + esc(label) + (w.gen && w.pos === "zn." ? " · gen." : "") + '</span>' +
         '<button class="fix-btn" type="button" data-fix="' + esc(key) + '" title="Vertaling corrigeren" aria-label="Vertaling van ' + esc(displayLatin(w.latin)) + ' corrigeren">✎</button></div>';
     }).join("") || '<p class="muted">Geen woorden gevonden.</p>';
   }
@@ -1343,29 +1368,22 @@
     });
     bind("dict-back", function () { closeCorrection(); show("home"); });
     bind("dict-print", function () {
-      var raw = $("dict-search").value;
-      var qLatin = normLatin(raw);
-      var qDutch = normDutch(raw);
-      var caputFilter = $("dict-caput") ? $("dict-caput").value : "all";
-      var words = allWords().filter(function (w) {
-        var cap = w.custom ? (w.caput || 99) : Data.findBook(state.setup.book).assign(w);
-        if (caputFilter !== "all" && String(cap) !== String(caputFilter)) return false;
-        if (!qLatin && !qDutch) return true;
-        return (qLatin && normLatin(w.latin).indexOf(qLatin) >= 0) || (qDutch && normDutch(w.dutch).indexOf(qDutch) >= 0);
-      });
-      words.sort(function(a,b){
-        var ca = a.custom ? (a.caput||99) : Data.findBook(state.setup.book).assign(a);
-        var cb = b.custom ? (b.caput||99) : Data.findBook(state.setup.book).assign(b);
-        return (Number(ca)-Number(cb)) || (Number(a.number||0)-Number(b.number||0)) || normLatin(a.latin).localeCompare(normLatin(b.latin));
-      });
-      var lines = words.map(function(w){
-        var cap = w.custom ? (w.caput || 99) : Data.findBook(state.setup.book).assign(w);
+      var data = dictRows();
+      var info = data.info;
+      var lines = data.words.map(function (w) {
+        var i = info(w);
         var gen = (w.gen && w.pos === "zn.") ? (", " + displayLatin(w.gen)) : "";
-        return (cap===99?"Eigen":("Caput "+cap)) + "\t" + (w.number||"") + "\t" + displayLatin(w.latin) + gen + "\t" + w.dutch;
+        return (i.cap === 99 ? "Eigen" : ("Caput " + i.cap)) + "\t" +
+          (i.num || "") + "\t" + displayLatin(w.latin) + gen + "\t" + w.dutch;
       });
       var text = "Caput\tNr\tLatijn\tNederlands\n" + lines.join("\n");
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function(){ toast("Woordenlijst gekopieerd (" + words.length + " woorden)."); }).catch(function(){ download("woordenlijst.txt", text, "text/plain;charset=utf-8"); toast("Woordenlijst gedownload."); });
+        navigator.clipboard.writeText(text).then(function () {
+          toast("Woordenlijst gekopieerd (" + data.words.length + " woorden).");
+        }).catch(function () {
+          download("woordenlijst.txt", text, "text/plain;charset=utf-8");
+          toast("Woordenlijst gedownload.");
+        });
       } else {
         download("woordenlijst.txt", text, "text/plain;charset=utf-8");
         toast("Woordenlijst gedownload.");
