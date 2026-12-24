@@ -1434,9 +1434,12 @@
       var raw = ($("bulk-import").value || "").trim();
       if (!raw) { toast("Plak eerst een lijst."); return; }
       var lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-      var existing = {};
-      allWords().forEach(function (w) { existing[normLatin(w.latin)] = true; });
-      var added = 0, skipped = 0;
+      var builtIn = {};
+      Data.WORDS.forEach(function (w) { builtIn[normLatin(w.latin)] = true; });
+      var custom = Store.getCustom().slice();
+      var customIndex = {};
+      custom.forEach(function (c, i) { customIndex[normLatin(c.latin)] = i; });
+      var added = 0, updated = 0, skipped = 0;
       lines.forEach(function (line) {
         if (/^(caput|nummer|nr\.?|latijn)/i.test(line)) return; // kopregel overslaan
         var sep = line.indexOf("\t") >= 0 ? "\t" : ";";
@@ -1449,14 +1452,25 @@
         var dutch = parts.length >= 5 ? (parts.slice(4).join(sep) || "") : (parts[3] || "");
         if (!latin || !dutch) { skipped++; return; }
         var key = normLatin(latin);
-        if (!key || existing[key]) { skipped++; return; }
-        existing[key] = true;
-        Store.addCustom(latin, dutch, caput, { number: number, gen: gen, pos: gen ? "zn." : "" });
+        if (!key || builtIn[key]) { skipped++; return; }
+        if (customIndex.hasOwnProperty(key)) {
+          var ex = custom[customIndex[key]];
+          ex.dutch = dutch; ex.caput = caput; ex.number = number; ex.gen = gen; ex.pos = gen ? "zn." : (ex.pos || "");
+          updated++;
+          return;
+        }
+        custom.push({ id: "c-" + Date.now() + "-" + Math.floor(Math.random()*100000) + "-" + added, latin: latin, dutch: dutch, caput: caput, number: number, gen: gen, pos: gen ? "zn." : "" });
+        customIndex[key] = custom.length - 1;
         added++;
       });
+      Store.replaceCustom(custom);
       $("bulk-import").value = "";
-      renderSettings(); updateHome();
-      toast(added ? (added + " woorden geïmporteerd." + (skipped ? " " + skipped + " overgeslagen." : "")) : "Geen nieuwe woorden gevonden.");
+      renderSettings(); updateHome(); renderDict();
+      var msg = [];
+      if (added) msg.push(added + " nieuw");
+      if (updated) msg.push(updated + " bijgewerkt");
+      if (skipped) msg.push(skipped + " overgeslagen");
+      toast(msg.length ? ("Woordenlijst: " + msg.join(", ") + ".") : "Geen nieuwe woorden gevonden.");
     });
     bind("data-export", function () {
       download("studium-gegevens.json", Store.exportData(), "application/json");

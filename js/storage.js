@@ -246,6 +246,12 @@
     return entry;
   }
 
+  function replaceCustom(list) {
+    var data = read();
+    data.custom = Array.isArray(list) ? list : [];
+    write(data);
+  }
+
   function removeCustom(id) {
     var data = read();
     var removed = data.custom.filter(function (c) { return c.id === id; });
@@ -417,6 +423,7 @@
     clearErrors: clearErrors,
     getCustom: getCustom,
     addCustom: addCustom,
+    replaceCustom: replaceCustom,
     removeCustom: removeCustom,
     getCorrections: getCorrections,
     getCorrection: getCorrection,
